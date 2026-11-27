@@ -1,0 +1,4 @@
+Strategy,Cllr,minCllr,CalLoss,EER (%),Misleading (%)
+Best Single (ECAPA),0.0574,0.0,0.0574,0.0,0.0
+Naive Fusion (Equal Weight),0.0703,0.0,0.0703,0.0,0.0
+Logistic Regression Fusion,0.0861,0.0,0.0861,0.0,0.0

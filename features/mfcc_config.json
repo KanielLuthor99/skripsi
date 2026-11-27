@@ -1,0 +1,22 @@
+{
+  "feature_name": "MFCC_30_Pooled_With_Spectral_Statistics",
+  "feature_dim": 123,
+  "components": {
+    "mfcc_mean": 30,
+    "mfcc_std": 30,
+    "dmfcc_mean": 30,
+    "dmfcc_std": 30,
+    "spectral_centroid": 1,
+    "spectral_rolloff": 1,
+    "spectral_flatness": 1
+  },
+  "parameters": {
+    "target_sr": 16000,
+    "n_mfcc": 30,
+    "n_fft": 512,
+    "win_length": 400,
+    "hop_length": 160,
+    "roll_percent": 0.95
+  },
+  "total_samples": 14
+}

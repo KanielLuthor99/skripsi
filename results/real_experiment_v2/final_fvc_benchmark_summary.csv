@@ -1,0 +1,15 @@
+Condition,Model,EER (%),minCllr,Cllr,Calibration_Loss,Misleading_Rate (%),Strong_Misleading (%)
+Clean,Best Single (ECAPA),0.3,0.0079,0.0471,0.0392,0.6,0.0
+Clean,Calibrated Fusion (MFCC+LFCC+ECAPA),0.6,0.0083,0.0772,0.0689,0.6,0.0
+Duration_2.0s,Best Single (ECAPA),0.9,0.0381,0.1263,0.0882,2.85,0.3
+Duration_2.0s,Calibrated Fusion (MFCC+LFCC+ECAPA),1.2,0.0462,0.1778,0.1316,4.65,0.3
+Duration_1.0s,Best Single (ECAPA),3.45,0.1047,0.3465,0.2417,10.66,1.05
+Duration_1.0s,Calibrated Fusion (MFCC+LFCC+ECAPA),3.6,0.1103,0.405,0.2946,13.51,1.05
+AWGN_SNR_20dB,Best Single (ECAPA),1.65,0.027,0.1108,0.0838,3.0,0.0
+AWGN_SNR_20dB,Calibrated Fusion (MFCC+LFCC+ECAPA),1.95,0.0489,0.2659,0.2171,8.26,0.6
+AWGN_SNR_10dB,Best Single (ECAPA),1.35,0.0415,0.2042,0.1627,6.46,0.45
+AWGN_SNR_10dB,Calibrated Fusion (MFCC+LFCC+ECAPA),3.15,0.0976,0.6193,0.5217,18.47,5.71
+Telephone_Bandpass,Best Single (ECAPA),1.8,0.0644,0.2445,0.1801,8.71,1.05
+Telephone_Bandpass,Calibrated Fusion (MFCC+LFCC+ECAPA),3.75,0.1066,0.4122,0.3056,12.16,2.4
+Codec_8bit,Best Single (ECAPA),0.9,0.0124,0.065,0.0526,0.9,0.0
+Codec_8bit,Calibrated Fusion (MFCC+LFCC+ECAPA),0.6,0.0188,0.1163,0.0974,2.25,0.0

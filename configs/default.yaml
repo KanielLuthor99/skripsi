@@ -1,0 +1,48 @@
+# Konfigurasi Eksperimen Default Skripsi
+project:
+  name: "spectral_embedding_lr"
+  seed: 2026
+
+audio:
+  target_sr: 16000
+  min_duration_s: 1.0
+
+features:
+  mfcc:
+    n_mfcc: 30
+    n_fft: 512
+    win_length: 400
+    hop_length: 160
+  lfcc:
+    n_lfcc: 30
+    n_filter: 60
+    f_min: 20.0
+    f_max: 8000.0
+    n_fft: 512
+    win_length: 400
+    hop_length: 160
+  ecapa:
+    model_source: "speechbrain/spkrec-ecapa-voxceleb"
+    savedir: "models/spkrec-ecapa-voxceleb"
+    embedding_dim: 192
+
+trials:
+  num_reference_utterances: 4
+  impostors_per_questioned: 10
+
+calibration:
+  c_param: 1.0
+  solver: "lbfgs"
+  max_iter: 2000
+
+fusion:
+  c_param: 0.3
+  systems: ["mfcc", "lfcc", "ecapa"]
+
+mismatch:
+  durations: [1.0, 2.0, 4.0]
+  noise_snr_db: [20, 10]
+  telephone:
+    low_freq: 300.0
+    high_freq: 3400.0
+    order: 6

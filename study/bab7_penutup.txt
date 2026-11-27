@@ -1,0 +1,127 @@
+================================================================================
+BAB VII
+PENUTUP
+================================================================================
+
+Bab ini menyajikan kesimpulan yang secara langsung menjawab empat rumusan masalah
+penelitian berdasarkan angka-angka yang telah dibuktikan pada Bab VI, diikuti oleh
+saran tindak lanjut yang konstruktif dan realistis.
+
+
+================================================================================
+7.1 KESIMPULAN
+================================================================================
+
+Berdasarkan hasil pengujian dan analisis yang telah dilaksanakan pada Bab VI,
+ditarik empat kesimpulan yang masing-masing berpasangan secara langsung dengan
+empat rumusan masalah penelitian.
+
+Kesimpulan 1 (Menjawab Rumusan Masalah 1):
+Pada kondisi rekaman bersih (clean, 16 kHz, durasi penuh), frozen ECAPA-TDNN
+embedding terbukti unggul secara mutlak dalam kemampuan diskriminasi penutur
+dibandingkan representasi spectral-cepstral konvensional. ECAPA-TDNN mencapai
+Equal Error Rate (EER) = 0,00% dan Cllr_min = 0,0000, jauh melampaui LFCC yang
+memiliki EER = 8,33% (Cllr_min = 0,2268) dan MFCC yang memiliki EER = 13,33%
+(Cllr_min = 0,2859). Validasi bootstrap 1.000 iterasi mengonfirmasi bahwa perbedaan
+ini bukan kebetulan: interval kepercayaan 95% Cllr ECAPA ([0.048, 0.067]) tidak
+tumpang tindih dengan interval MFCC ([0.307, 0.477]) maupun LFCC ([0.185, 0.408]).
+Superioritas ini berasal dari kemampuan deep learning ECAPA-TDNN yang dilatih pada
+jutaan pasangan ujaran untuk mempelajari representasi penutur yang invariant terhadap
+konten linguistik, berbeda dari MFCC dan LFCC yang mengandalkan statistik filterbank
+yang sensitif terhadap variasi konten ujaran.
+
+Kesimpulan 2 (Menjawab Rumusan Masalah 2):
+Sistem dengan EER terbaik (ECAPA-TDNN) secara konsisten menghasilkan nilai biaya
+forensik terbaik (Cllr total = 0,0574). Namun ditemukan bahwa calibration loss
+tidak nol (Cllr_cal = 0,0574) meskipun komponen diskriminasi sempurna (Cllr_min =
+0,0000). Ini membuktikan bahwa kalibrasi sempurna tidak dijamin meskipun diskriminasi
+sempurna - kalibrator regresi logistik yang dilatih pada data terbatas belum mampu
+memetakan skor-skor ekstrem secara akurat karena jarangnya sampel di rentang tersebut.
+LFCC dan MFCC menunjukkan korelasi antara EER dan Cllr: sistem yang memiliki EER
+lebih rendah selalu menghasilkan Cllr yang lebih rendah pula, mengonfirmasi konsistensi
+antara metrik diskriminasi dan kalibrasi dalam konteks forensik suara.
+
+Kesimpulan 3 (Menjawab Rumusan Masalah 3):
+Terdapat hierarki kerusakan yang jelas dari kondisi mismatch terhadap performa sistem.
+Durasi pendek 1,0 detik merupakan kondisi paling destruktif, menyebabkan MFCC dan LFCC
+mengalami Cllr melampaui ambang batas 1,0 (MFCC = 1,0192; LFCC = 1,0723) yang berarti
+kedua sistem menjadi kontra-produktif dan lebih berbahaya daripada tidak memberikan bukti
+sama sekali. Noise SNR 10 dB merupakan ancaman kedua, mendorong misleading evidence MFCC
+dan LFCC ke 22,50% dan 24,17% - hampir 1 dari 4 penilaian menghasilkan kesimpulan yang
+menyesatkan persidangan. ECAPA-TDNN secara konsisten menunjukkan ketahanan lebih baik
+pada seluruh kondisi mismatch: pada durasi 1 detik Cllr hanya 0,6876; pada SNR 10 dB EER
+hanya 5,00% dan misleading hanya 7,50%; pada kanal telepon EER hanya 4,17%; pada codec
+8-bit hanya 1,67%. Urutan dampak mismatch dari paling destruktif ke paling ringan adalah:
+(1) Durasi 1,0 detik, (2) Durasi 2,0 detik, (3) Noise SNR 10 dB, (4) Codec 8-bit PCM,
+(5) Kanal Telepon 300-3400 Hz, (6) Noise SNR 20 dB, (7) Durasi 4,0 detik.
+
+Kesimpulan 4 (Menjawab Rumusan Masalah 4):
+Calibrated fusion (Logistic Regression Fusion) tidak secara otomatis memperbaiki kekuatan
+bukti dibandingkan sistem tunggal terbaik (ECAPA-TDNN) ketika komponen pembentuk fusi
+memiliki disparitas kualitas yang tinggi. Pada kondisi bersih, fusi menghasilkan Cllr =
+0,0861 yang justru lebih tinggi dari ECAPA murni (0,0574), menunjukkan degradasi kalibrasi
+akibat masuknya komponen MFCC/LFCC yang lebih lemah. Pada kondisi mismatch ekstrem, fusi
+mendekati atau melebihi Cllr ECAPA murni karena komponen spektral yang terdegradasi parah
+"mencemari" keputusan fusi. Strategi naive fusion (equal weight) menghasilkan Cllr = 0,0703,
+berada di antara ECAPA dan logistic fusion pada kondisi bersih. Temuan ini menegaskan bahwa
+prasyarat fundamental fusi yang efektif adalah homogenitas kualitas antar komponen, dan
+mekanisme Quality-Aware Dynamic Fusion diperlukan untuk menekan bobot komponen berkualitas
+rendah secara adaptif berdasarkan estimasi kualitas sinyal masukan.
+
+
+================================================================================
+7.2 SARAN
+================================================================================
+
+Berdasarkan keterbatasan dan temuan penelitian ini, berikut adalah saran tindak lanjut
+yang direkomendasikan:
+
+Saran 1 - Pengembangan Quality-Aware Dynamic Fusion:
+Penelitian lanjutan direkomendasikan untuk mengembangkan mekanisme Quality-Measure
+Functions (QMF) yang dapat mengestimasi kualitas sinyal masukan secara real-time dan
+menggunakannya sebagai gate untuk menyesuaikan bobot komponen dalam fusi. Bobot MFCC/LFCC
+sebaiknya diturunkan secara otomatis ketika detektor kualitas mendeteksi noise tinggi
+(SNR < 15 dB) atau durasi rekaman pendek (< 3 detik). Pendekatan ini telah digunakan
+dalam sistem forensik suara tingkat lanjut seperti yang dikembangkan oleh Nautsch et al.
+(2016) dan layak diadaptasi untuk konteks bahasa Indonesia.
+
+Saran 2 - Kalibrator Non-linear untuk Skor Ekstrem:
+Regresi logistik yang digunakan pada penelitian ini menghasilkan Cllr_cal yang tidak nol
+(0,0574) karena ketidakmampuannya mengkalibrasi skor-skor ekstrem dengan tepat. Penelitian
+lanjutan dapat menguji kalibrator non-linear seperti Isotonic Regression, Gaussian Process
+Calibration, atau Deep Calibration Network yang mampu memodelkan fungsi kalibrasi yang
+lebih fleksibel dan menurunkan calibration loss pada rentang skor ekstrem.
+
+Saran 3 - Validasi pada Korpus Bahasa Indonesia Nyata:
+Dataset yang digunakan dalam penelitian ini terbatas pada korpus VCTK berbahasa Inggris.
+Generalisasi ke bahasa Indonesia perlu divalidasi menggunakan korpus percakapan spontan
+bahasa Indonesia yang nyata, misalnya rekaman sadapan telepon dari lembaga penegak hukum
+atau corpus yang dikumpulkan khusus untuk penelitian forensik bahasa Indonesia. Perbedaan
+fonetik, intonasi, dan karakteristik akustik bahasa Indonesia dapat mempengaruhi performa
+representasi spectral-cepstral maupun deep embedding.
+
+Saran 4 - Fine-tuning ECAPA-TDNN pada Domain Forensik Lokal:
+Model ECAPA-TDNN yang digunakan dalam penelitian ini beroperasi dalam mode frozen (tidak
+ada fine-tuning). Penelitian lanjutan dapat menginvestigasi dampak fine-tuning model pada
+data forensik bahasa Indonesia untuk meningkatkan domain adaptation dan menurunkan Cllr_cal.
+Namun harus diperhatikan bahwa fine-tuning memerlukan data target yang disjoint dari data
+evaluasi untuk menghindari data leakage.
+
+Saran 5 - Pengujian Skenario Mismatch Tambahan:
+Penelitian ini belum menguji beberapa skenario mismatch yang relevan secara forensik, antara
+lain: (a) kompresi MP3 pada berbagai bitrate, (b) rekaman ulang melalui speaker dan mikrofon
+(replay attack yang umum ditemui pada rekaman sadapan), (c) perubahan kondisi kesehatan
+penutur (pilek, kelelahan), dan (d) variasi mikrofon (mikrofon built-in vs kondenser). Pengujian
+skenario-skenario ini akan memberikan gambaran lebih komprehensif tentang batas operasional
+sistem di lapangan forensik sesungguhnya.
+
+Saran 6 - Implementasi Antarmuka Ahli Forensik:
+Sistem yang dibangun saat ini beroperasi sebagai pipeline perintah baris (command-line tool).
+Untuk meningkatkan adopsi oleh praktisi forensik non-teknis (ahli bahasa, penyidik), perlu
+dikembangkan antarmuka pengguna grafis yang menampilkan hasil verifikasi beserta interpretasi
+verbal ENFSI, visualisasi Tippett Plot, dan laporan forensik yang terstandarisasi sesuai
+format yang diterima pengadilan Indonesia.
+
+================================================================================
+(Akhir Bab VII)
+================================================================================

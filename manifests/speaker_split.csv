@@ -1,0 +1,15 @@
+speaker_id,split,num_utterances
+id10001_AJ_Buckley,development,5
+id10002_AR_Rahman,development,5
+id10003_Aamir_Khan,development,5
+id10004_Aaron_Tveit,calibration,5
+id10005_Aaron_Yoo,validation,5
+id10006_Abbie_Cornish,validation,5
+id10007_Abigail_Breslin,development,5
+id10008_Abigail_Spencer,validation,5
+id10009_Adam_Beach,development,5
+id10010_Adam_Brody,development,5
+p001,validation,2
+p002,calibration,2
+spk1,development,5
+spk2,validation,5

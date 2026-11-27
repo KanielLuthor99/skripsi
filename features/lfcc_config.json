@@ -1,0 +1,26 @@
+{
+  "feature_name": "LFCC_30_Pooled_With_Spectral_Statistics",
+  "feature_dim": 123,
+  "filterbank_type": "linear",
+  "components": {
+    "lfcc_mean": 30,
+    "lfcc_std": 30,
+    "dlfcc_mean": 30,
+    "dlfcc_std": 30,
+    "spectral_centroid": 1,
+    "spectral_rolloff": 1,
+    "spectral_flatness": 1
+  },
+  "parameters": {
+    "target_sr": 16000,
+    "n_lfcc": 30,
+    "n_filter": 60,
+    "f_min": 20.0,
+    "f_max": 8000.0,
+    "n_fft": 512,
+    "win_length": 400,
+    "hop_length": 160,
+    "roll_percent": 0.95
+  },
+  "total_samples": 14
+}

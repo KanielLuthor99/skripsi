@@ -1,0 +1,12 @@
+Software/Library,Status_Version
+praat_parselmouth,Belum Terpasang
+librosa,1.0.0
+speechbrain,1.1.1
+sklearn,1.7.2
+soundfile,0.14.0
+scipy,1.16.2
+torchaudio,2.9.1+cpu
+torch,2.9.1+cpu
+joblib,1.5.2
+numpy,2.2.6
+pandas,2.3.2

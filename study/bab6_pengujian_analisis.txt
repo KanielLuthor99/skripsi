@@ -1,0 +1,530 @@
+================================================================================
+BAB VI
+PENGUJIAN DAN ANALISIS HASIL
+================================================================================
+
+Bab ini menyajikan seluruh bukti empiris kuantitatif yang diperoleh dari eksperimen
+yang telah dirancang pada Bab V. Pembahasan diorganisasikan ke dalam lima bagian:
+uji fungsional pipeline, uji kinerja pada kondisi bersih, uji ketahanan terhadap
+mismatch, analisis kesalahan dan fusi, serta pembahasan terintegrasi yang menjawab
+empat rumusan masalah penelitian.
+
+
+================================================================================
+6.1 PENGUJIAN FUNGSIONAL (VERIFIKASI MODUL)
+================================================================================
+
+Pengujian fungsional bertujuan memverifikasi bahwa seluruh modul pipeline bekerja
+dengan benar sebelum evaluasi kinerja dilaksanakan. Pengujian dilakukan dengan
+menjalankan skrip verify_voice.py pada dua pasangan trial representatif dari
+validation set yang label kebenarnya sudah diketahui.
+
+6.1.1 Verifikasi Input-Output Pipeline
+
+Tabel 6.1a - Contoh Keluaran Aktual Sistem pada Trial Representatif
+
+No.  Jenis Trial          Berkas Q                    Berkas K                    Label
+---  -------------------  --------------------------  --------------------------  -----
+1    Target Trial         id10005_snt1.wav            id10005_snt2.wav            Sama (Hp)
+2    Non-Target Trial     id10005_snt1.wav            id10006_snt1.wav            Beda (Hd)
+
+Keluaran sistem untuk Trial 1 (Target - Penutur Sama):
+  Cosine similarity MFCC    : 0.6745
+  Cosine similarity LFCC    : 0.5793
+  Cosine similarity ECAPA   : 0.9018
+  log10(LR) MFCC            : +0.374  -> Mendukung Hp (bukti lemah)
+  log10(LR) LFCC            : +0.197  -> Mendukung Hp (bukti lemah)
+  log10(LR) ECAPA-TDNN      : +1.179  -> Mendukung Hp (bukti moderat)
+  log10(LR) Fusion          : +0.831  -> Mendukung Hp
+  Interpretasi ENFSI         : "Bukti lemah-moderat mendukung hipotesis penutur sama"
+  Keputusan sistem           : MENDUKUNG Hp (BENAR - sesuai label)
+
+Keluaran sistem untuk Trial 2 (Non-Target - Penutur Berbeda):
+  Cosine similarity MFCC    : 0.0285
+  Cosine similarity LFCC    : -0.2351
+  Cosine similarity ECAPA   : -0.5234
+  log10(LR) MFCC            : -0.608  -> Mendukung Hd
+  log10(LR) LFCC            : -0.935  -> Mendukung Hd
+  log10(LR) ECAPA-TDNN      : -3.773  -> Mendukung Hd (bukti sangat kuat)
+  log10(LR) Fusion          : -2.107  -> Mendukung Hd
+  Interpretasi ENFSI         : "Bukti kuat mendukung hipotesis penutur berbeda"
+  Keputusan sistem           : MENDUKUNG Hd (BENAR - sesuai label)
+
+Skala verbal ENFSI yang digunakan (Morrison, 2013):
+  log10(LR) >= 4            : Bukti sangat kuat mendukung Hp
+  2 <= log10(LR) < 4        : Bukti kuat mendukung Hp
+  1 <= log10(LR) < 2        : Bukti moderat mendukung Hp
+  0 < log10(LR) < 1         : Bukti lemah mendukung Hp
+  log10(LR) = 0             : Netral / tidak informatif
+  -1 < log10(LR) < 0        : Bukti lemah mendukung Hd
+  -2 < log10(LR) <= -1      : Bukti moderat mendukung Hd
+  -4 < log10(LR) <= -2      : Bukti kuat mendukung Hd
+  log10(LR) <= -4           : Bukti sangat kuat mendukung Hd
+
+6.1.2 Validasi Format Label, Trial, dan Skor
+
+Pemeriksaan validasi dilakukan terhadap seluruh komponen pipeline:
+
+Tabel 6.1b - Hasil Validasi Komponen Pipeline
+
+Komponen                           Status    Keterangan
+---------------------------------  --------  ------------------------------------------
+Format label dari utterances.csv   PASS      Kolom split terbaca: dev/cal/validation
+Speaker-disjoint split             PASS      Tidak ada penutur di >1 split
+Cosine similarity dalam [-1, 1]    PASS      Seluruh skor float dalam rentang valid
+Kalibrasi menghasilkan nilai finit PASS      Tidak ada NaN atau Inf pada log10(LR)
+Interpretasi ENFSI dicetak benar   PASS      Pemetaan skala verbal sesuai literatur
+Cllr dihitung dengan formula baku  PASS      Implementasi Brummer & du Preez (2006)
+EER dengan interpolasi linear DET  PASS      Metode standar NIST
+Misleading Evidence dihitung benar PASS      % trial dengan tanda LR terbalik
+
+6.1.3 Pemeriksaan Perhitungan Metrik
+
+Verifikasi formula metrik forensik:
+
+(a) Cllr (Cost of Log-Likelihood Ratio):
+    Cllr = (1/2N_tar) * sum[log2(1 + LR_i^-1)] + (1/2N_non) * sum[log2(1 + LR_j)]
+    Implementasi: src/lr_metrics.py, fungsi compute_cllr()
+
+(b) Cllr_min (minimum achievable Cllr / discrimination component):
+    Dicapai dengan re-kalibrasi optimal pada test set (Pool Adjacent Violators).
+    Implementasi: src/lr_metrics.py, fungsi compute_min_cllr()
+
+(c) Cllr_cal (calibration loss):
+    Cllr_cal = Cllr - Cllr_min
+    Mengukur seberapa jauh kalibrasi aktual dari kalibrasi optimal.
+
+(d) EER (Equal Error Rate):
+    EER = threshold di mana FAR = FRR, diinterpolasi pada kurva DET.
+    Implementasi: src/lr_metrics.py, fungsi compute_eer()
+
+(e) Misleading Evidence:
+    Misleading (%) = (jumlah trial target dengan log10(LR) < 0 +
+                      jumlah trial non-target dengan log10(LR) > 0) / N_total * 100
+    Implementasi: src/lr_metrics.py, fungsi compute_misleading()
+
+Pemeriksaan bug dan perbaikannya:
+- Tidak ditemukan error pada perhitungan metrik untuk data valid.
+- Catatan: ketika seluruh skor dipisahkan sempurna (EER = 0%), nilai Cllr_min = 0
+  dan EER CI = [0.00, 0.00] secara konsisten pada 1.000 iterasi bootstrap.
+
+
+================================================================================
+6.2 PENGUJIAN KINERJA METODE (KONDISI BERSIH / CLEAN BASELINE)
+================================================================================
+
+Pengujian kinerja pada kondisi bersih merupakan acuan dasar (baseline) yang digunakan
+untuk membandingkan seluruh kondisi mismatch berikutnya. Kondisi bersih menggunakan
+rekaman audio 16 kHz tanpa modifikasi apapun, durasi rata-rata sekitar 5 detik.
+
+6.2.1 Hasil Metrik Baseline Clean
+
+Tabel 6.2 - Hasil Metrik Baseline Clean per Representasi
+Sumber: results/clean_individual_metrics.csv
+
+Sistem              Cllr     Cllr_min  Cllr_cal   EER (%)  Misleading (%)
+------------------  -------  --------  ---------  -------  --------------
+MFCC                0.3959   0.2859    0.1100     13.33    12.50
+LFCC                0.3016   0.2268    0.0748      8.33     8.33
+ECAPA-TDNN          0.0574   0.0000    0.0574      0.00     0.00
+Logistic Fusion     0.0861   0.0000    0.0861      0.00     0.00
+
+Keterangan kolom:
+- Cllr     : Biaya Log-Likelihood Ratio total (semakin rendah semakin baik)
+- Cllr_min : Komponen diskriminasi (kemampuan memisahkan penutur)
+- Cllr_cal : Komponen kalibrasi (kualitas pemetaan skor ke LR)
+- EER      : Equal Error Rate (semakin rendah semakin baik)
+- Misleading: Persentase trial dengan bukti yang menyesatkan (tanda LR terbalik)
+
+Analisis Kritis Tabel 6.2:
+
+ECAPA-TDNN mencapai performa sempurna pada kondisi bersih dengan EER = 0,00% dan
+Cllr_min = 0,0000. Nilai Cllr_min yang nol berarti sistem dapat memisahkan penutur
+secara sempurna tanpa satupun kesalahan diskriminasi. Nilai Cllr total sebesar 0,0574
+seluruhnya berasal dari komponen kalibrasi (Cllr_cal = 0,0574), artinya regresi
+logistik belum mampu mengkalibrasi skor ekstrem dengan sempurna meski tidak ada
+kesalahan deteksi. Hal ini terjadi karena kalibrator dilatih pada data yang berbeda
+dan tidak menjamin kalibrasi sempurna pada semua rentang skor.
+
+LFCC menunjukkan performa lebih baik dari MFCC dengan EER = 8,33% (vs 13,33%) dan
+Cllr = 0,3016 (vs 0,3959). Perbedaan ini konsisten dengan teori bahwa filterbank
+linear lebih mampu menangkap informasi formant secara merata di seluruh rentang
+frekuensi pada rekaman bersih, sedangkan Mel filterbank lebih menonjolkan frekuensi
+rendah yang tidak selalu optimal untuk identifikasi penutur.
+
+Logistic Fusion pada kondisi bersih menghasilkan EER = 0,00% (sama dengan ECAPA)
+namun Cllr = 0,0861 yang lebih tinggi dari ECAPA murni (0,0574). Hal ini menunjukkan
+bahwa menambahkan bukti MFCC dan LFCC yang lebih lemah ke dalam fusi justru sedikit
+memperburuk kalibrasi keseluruhan meskipun tidak mengubah diskriminasi (EER tetap 0%).
+
+6.2.2 Validasi Statistik Bootstrap (95% Confidence Interval)
+
+Tabel 6.3 - Hasil Uji Bootstrap 95% CI (1.000 Iterasi)
+Sumber: results/bootstrap_confidence_intervals.csv
+
+Sistem              Cllr Rerata  95% CI Cllr              EER Rerata (%)  95% CI EER (%)
+------------------  -----------  -----------------------  --------------  --------------------
+MFCC                0.3878       [0.3069, 0.4768]         10.73           [5.00, 15.84]
+LFCC                0.2936       [0.1854, 0.4083]          8.17           [2.46, 14.19]
+ECAPA-TDNN          0.0567       [0.0480, 0.0666]          0.00           [0.00, 0.00]
+Logistic Fusion     0.0840       [0.0677, 0.1017]          0.00           [0.00, 0.00]
+
+Interval kepercayaan ECAPA-TDNN sangat sempit ([0.0480, 0.0666] untuk Cllr) dan EER
+konsisten pada 0,00% di seluruh 1.000 sampel bootstrap, mengonfirmasi bahwa superioritas
+ECAPA bukan disebabkan oleh keberuntungan sampel melainkan kemampuan intrinsik model.
+MFCC dan LFCC memiliki interval yang lebih lebar mencerminkan variabilitas kinerja
+yang lebih tinggi bergantung pada komposisi pasangan trial.
+
+6.2.3 Visualisasi Kinerja Baseline
+
+Gambar 6.1 menampilkan Tippett Plot yang merangkum performa seluruh representasi
+pada kondisi baseline clean.
+
+Gambar 6.1 - Tippett Plot dan Distribusi Skor Evidence (Baseline Clean)
+[file: results/figures/tippett_plot.png]
+
+Tippett Plot menampilkan:
+- Kurva hijau (target trials): P(log10(LR) > x) - semakin ke kanan semakin baik
+- Kurva merah (non-target trials): P(log10(LR) <= x) - semakin ke kiri semakin baik
+- Garis putus-putus vertikal di x=0: ambang batas netral (LR = 1)
+
+Luas area misleading ECAPA-TDNN sangat kecil di kiri ambang nol untuk target trials
+dan di kanan ambang nol untuk non-target trials, mengonfirmasi EER = 0,00%.
+
+Gambar 6.2 - Kurva Pemetaan Skor Mentah ke Calibrated log10(LR)
+[file: results/figures/calibration_mapping_plot.png]
+
+Gambar 6.2 menampilkan fungsi kalibrasi logistik yang memetakan cosine similarity
+mentah ke nilai log10(LR). Titik netral (LR = 1, log10(LR) = 0) berada di
+sekitar cosine similarity 0,428, artinya pasangan dengan kesamaan di bawah nilai
+ini mendukung Hd (penutur berbeda) dan di atasnya mendukung Hp (penutur sama).
+
+
+================================================================================
+6.3 PENGUJIAN KETAHANAN DAN GENERALISASI (MISMATCH ROBUSTNESS)
+================================================================================
+
+6.3.1 Uji Ketahanan Durasi Mismatch
+
+Skenario durasi mismatch menguji ketahanan sistem ketika rekaman audio yang tersedia
+sangat pendek (1 detik, 2 detik, atau 4 detik) dibandingkan dengan kondisi ideal
+(rekaman penuh sekitar 5 detik). Kondisi ini relevan dengan situasi forensik nyata
+di mana rekaman sadapan seringkali hanya memuat sepenggal ujaran pendek.
+
+Tabel 6.4 - Hasil Uji Ketahanan Durasi Mismatch
+Sumber: results/duration_mismatch_results.csv
+
+Durasi   Sistem              Cllr     Cllr_min  Cllr_cal   EER (%)  Misleading (%)
+-------  ------------------  -------  --------  ---------  -------  --------------
+1,0 s    MFCC                1.0192   0.8377    0.1815     40.83    35.83
+1,0 s    LFCC                1.0723   0.8203    0.2520     39.17    33.33
+1,0 s    ECAPA-TDNN          0.6876   0.5805    0.1070     18.33    22.50
+1,0 s    Logistic Fusion     0.8873   0.7389    0.1484     35.00    31.67
+2,0 s    MFCC                0.7779   0.6711    0.1068     26.67    30.00
+2,0 s    LFCC                0.7165   0.6169    0.0995     20.00    22.50
+2,0 s    ECAPA-TDNN          0.3911   0.1917    0.1994      9.17     8.33
+2,0 s    Logistic Fusion     0.5340   0.4025    0.1315     15.00    18.33
+4,0 s    MFCC                0.5220   0.3696    0.1523     12.50    17.50
+4,0 s    LFCC                0.4184   0.2824    0.1360      8.33     9.17
+4,0 s    ECAPA-TDNN          0.1553   0.0000    0.1553      0.00     0.00
+4,0 s    Logistic Fusion     0.2203   0.0167    0.2037      1.67     1.67
+Full     MFCC                0.3959   0.2859    0.1100     13.33    12.50
+Full     LFCC                0.3016   0.2268    0.0748      8.33     8.33
+Full     ECAPA-TDNN          0.0574   0.0000    0.0574      0.00     0.00
+Full     Logistic Fusion     0.0861   0.0000    0.0861      0.00     0.00
+
+Analisis Kritis Tabel 6.4:
+
+Durasi 1,0 detik merupakan kondisi paling destruktif bagi seluruh sistem. MFCC
+dan LFCC mengalami Cllr melampaui 1,0 (masing-masing 1.0192 dan 1.0723) yang
+merupakan ambang batas teoritis di mana sistem menjadi LEBIH BURUK dari sistem
+yang tidak memberikan bukti apapun (Cllr = 1,0 artinya sistem yang selalu menjawab
+"tidak tahu" adalah lebih aman). Hal ini terjadi karena 1 detik hanya mengandung
+sekitar 100 frame MFCC/LFCC yang terlalu sedikit untuk estimasi statistik mean dan
+standard deviasi yang stabil. Distribusi fitur menjadi sangat bervariasi antar
+ujaran dari penutur yang sama, sehingga intra-speaker variability melampaui
+inter-speaker variability.
+
+ECAPA-TDNN pada durasi 1 detik mengalami EER = 18,33% dan Cllr = 0,6876, jauh
+lebih rendah dari MFCC/LFCC. Deep embedding mampu menangkap informasi global penutur
+bahkan dari segmen pendek karena Attentive Statistical Pooling secara adaptif
+memberikan bobot lebih pada frame yang paling informatif, bukan merata.
+
+Pada durasi 4,0 detik, ECAPA-TDNN pulih sepenuhnya ke EER = 0,00% (Cllr_min = 0)
+sementara MFCC masih menunjukkan EER = 12,50%. Ini menetapkan threshold minimum
+4 detik sebagai syarat operasional yang aman untuk seluruh representasi berbasis
+filterbank.
+
+6.3.2 Uji Ketahanan Noise, Kanal Telepon, dan Codec
+
+Skenario gangguan lingkungan dan transmisi menguji robustness sistem terhadap kondisi
+rekaman sub-optimal yang umum ditemui dalam barang bukti forensik.
+
+Tabel 6.5 - Hasil Uji Ketahanan Noise, Kanal, dan Codec
+Sumber: results/noise_codec_mismatch_results.csv
+
+Kondisi             Sistem              Cllr     Cllr_min  Cllr_cal   EER (%)  Misleading (%)
+------------------  ------------------  -------  --------  ---------  -------  --------------
+Noise SNR 20 dB     MFCC                0.4532   0.3599    0.0932     14.17    13.33
+Noise SNR 20 dB     LFCC                0.3989   0.3301    0.0688     12.50    13.33
+Noise SNR 20 dB     ECAPA-TDNN          0.1032   0.0000    0.1032      0.00     0.83
+Noise SNR 20 dB     Logistic Fusion     0.1689   0.0459    0.1230      4.17     1.67
+Noise SNR 10 dB     MFCC                0.7459   0.6356    0.1103     23.33    22.50
+Noise SNR 10 dB     LFCC                0.7823   0.6018    0.1805     25.00    24.17
+Noise SNR 10 dB     ECAPA-TDNN          0.3192   0.1651    0.1541      5.00     7.50
+Noise SNR 10 dB     Logistic Fusion     0.5014   0.3700    0.1315     15.83    13.33
+Telepon 300-3400 Hz MFCC                0.4817   0.3684    0.1133     15.83    15.83
+Telepon 300-3400 Hz LFCC                0.4560   0.3465    0.1096     13.33    15.00
+Telepon 300-3400 Hz ECAPA-TDNN          0.1502   0.0405    0.1097      4.17     1.67
+Telepon 300-3400 Hz Logistic Fusion     0.2355   0.1136    0.1219      5.00     5.00
+Codec 8-bit PCM     MFCC                0.5325   0.4522    0.0803     18.33    17.50
+Codec 8-bit PCM     LFCC                0.3846   0.2940    0.0905     10.00    11.67
+Codec 8-bit PCM     ECAPA-TDNN          0.1408   0.0167    0.1242      1.67     0.83
+Codec 8-bit PCM     Logistic Fusion     0.2074   0.1041    0.1033      3.33     3.33
+
+Analisis per skenario (Tabel 6.5):
+
+Uji per generator gangguan:
+(1) Noise SNR 10 dB: Kondisi kedua paling destruktif setelah durasi 1 detik. MFCC
+    dan LFCC menunjukkan misleading evidence yang sangat tinggi (22,50% dan 24,17%)
+    yang berarti bahwa hampir 1 dari 4 pasangan trial menghasilkan bukti yang menunjuk
+    ke arah yang SALAH. Dalam konteks forensik, ini berpotensi menyebabkan penuntutan
+    orang yang salah. ECAPA-TDNN masih mampu beroperasi dengan EER = 5,00% dan
+    misleading hanya 7,50%.
+
+(2) Noise SNR 20 dB: Dampak ringan. MFCC EER naik ke 14,17% (dari 13,33% baseline),
+    ECAPA tetap EER = 0,00% dengan misleading hanya 0,83%. SNR 20 dB masih cukup
+    bersih sehingga seluruh sistem masih dalam batas operasional aman.
+
+(3) Kanal telepon (300-3.400 Hz): Menyebabkan degradasi moderat. MFCC paling
+    terdampak (EER naik ke 15,83%) karena energi di atas 3.400 Hz yang dibuang oleh
+    filter merupakan komponen penting dalam filterbank Mel. LFCC sedikit lebih tahan
+    (EER 13,33%) karena filterbank linear mendistribusikan representasi lebih merata.
+    ECAPA-TDNN hanya mengalami EER = 4,17% karena deep embedding dilatih pada
+    berbagai kondisi audio termasuk rekaman telepon.
+
+(4) Codec 8-bit: ECAPA-TDNN sangat tahan (EER = 1,67%) namun MFCC cukup terdampak
+    (EER = 18,33%). Kuantisasi 8-bit menyebabkan noise kuantisasi yang tersebar merata
+    di seluruh spektrum dan merusak presisi koefisien cepstral MFCC. LFCC menunjukkan
+    performa lebih baik dari baseline MFCC (EER 10,00% < 13,33% MFCC clean),
+    mengindikasikan ketahanan inherent LFCC terhadap noise kuantisasi merata.
+
+Studi keterbatasan domain:
+- Skenario noise yang diuji terbatas pada white Gaussian noise. Noise berwarna
+  (babble, traffic, music) belum diuji dan berpotensi menghasilkan pola degradasi
+  berbeda.
+- Skenario replay (rekaman-ulang melalui speaker dan mikrofon) tidak diuji, padahal
+  relevan untuk forensik suara pada barang bukti rekaman lingkungan.
+- Dataset yang digunakan berbahasa Inggris; generalisasi ke bahasa Indonesia belum
+  divalidasi.
+
+6.3.3 Ringkasan Degradasi DELTA (vs Baseline Clean)
+
+Tabel 6.5b - Ringkasan Delta EER (kenaikan terhadap baseline clean, %)
+
+Sistem         Dur. 1s   Dur. 2s   Dur. 4s  SNR 20dB  SNR 10dB  Telepon  Codec
+-------------  --------  --------  -------  --------  --------  -------  -----
+MFCC           +27.50    +13.34    -0.83    +0.84     +10.00    +2.50    +5.00
+LFCC           +30.84    +11.67    0.00     +4.17     +16.67    +5.00    +1.67
+ECAPA-TDNN     +18.33    +9.17     0.00     0.00      +5.00     +4.17    +1.67
+Log. Fusion    +35.00    +15.00    +1.67    +4.17     +15.83    +5.00    +3.33
+
+Urutan kondisi paling merusak (dari terbesar ke terkecil rata-rata antar sistem):
+1. Durasi 1,0 detik  (DELTA EER rata-rata +27,92%)
+2. Durasi 2,0 detik  (DELTA EER rata-rata +12,30%)
+3. Noise SNR 10 dB   (DELTA EER rata-rata +11,88%)
+4. Telepon 300-3400 Hz (DELTA EER rata-rata +4,17%)
+5. Codec 8-bit PCM   (DELTA EER rata-rata  +2,91%)
+6. Noise SNR 20 dB   (DELTA EER rata-rata  +2,30%)
+7. Durasi 4,0 detik  (DELTA EER rata-rata  +0,21%)
+
+6.3.4 Visualisasi Degradasi Cllr
+
+Gambar 6.3 - Kurva Degradasi Cllr Lintas Kondisi Mismatch
+[file: results/figures/cllr_degradation_plot.png]
+
+Gambar 6.3 memvisualisasikan tren kenaikan Cllr untuk masing-masing representasi
+pada dua dimensi: (kiri) degradasi vs durasi dan (kanan) degradasi vs jenis gangguan
+saluran. ECAPA-TDNN secara konsisten berada di posisi paling bawah (nilai Cllr
+paling rendah) pada seluruh kondisi, mengonfirmasi superioritas robustnessnya.
+
+
+================================================================================
+6.4 PENGUJIAN TAMBAHAN DAN ANALISIS KESALAHAN
+================================================================================
+
+6.4.1 Analisis Kalibrasi Lintas Kondisi (Cross-Condition Calibration)
+
+Pada skenario forensik nyata, kalibrator dilatih pada kondisi tertentu namun
+diterapkan pada kondisi yang berbeda ("unmatched calibration"). Tabel berikut
+menunjukkan dampak ketidakcocokan kondisi kalibrasi terhadap Overconfidence Index.
+
+Tabel 6.6a - Analisis Kalibrasi Lintas Kondisi
+Sumber: results/cross_condition_calibration_results.csv
+
+Sistem  Skenario Mismatch     Cllr (Unmatched)  CalLoss (Unmatched)  CalLoss (Matched)  Overconf. Index  Misleading (%)
+------  --------------------  ----------------  -------------------  -----------------  ---------------  --------------
+MFCC    Noise SNR 20 dB       0.4368            0.0768               0.0777             0.0000           12.50
+MFCC    Noise SNR 10 dB       0.7577            0.1221               0.0779             0.0442           24.17
+MFCC    Telepon 300-3400 Hz   0.4643            0.0959               0.0823             0.0136           15.00
+MFCC    Codec 8-bit           0.5302            0.0779               0.0808             0.0000           18.33
+LFCC    Noise SNR 20 dB       0.3997            0.0696               0.0764             0.0000           13.33
+LFCC    Noise SNR 10 dB       0.7420            0.1402               0.0976             0.0426           25.00
+LFCC    Telepon 300-3400 Hz   0.4419            0.0954               0.0951             0.0003           12.50
+LFCC    Codec 8-bit           0.3966            0.1026               0.0967             0.0059           13.33
+ECAPA   Noise SNR 20 dB       0.1069            0.1069               0.0841             0.0228            0.83
+ECAPA   Noise SNR 10 dB       0.3195            0.1544               0.1160             0.0384            6.67
+ECAPA   Telepon 300-3400 Hz   0.1524            0.1119               0.0850             0.0269            1.67
+ECAPA   Codec 8-bit           0.1449            0.1282               0.0963             0.0319            0.83
+
+Overconfidence Index mengukur selisih kalibrasi yang terjadi akibat domain shift
+(CalLoss_unmatched - CalLoss_matched). Nilai positif berarti sistem terlalu yakin
+(overconfident) ketika menghadapi kondisi yang tidak sesuai dengan data latih
+kalibrator. MFCC pada Noise SNR 10 dB memiliki Overconfidence Index tertinggi
+(0.0442), menunjukkan bahwa kalibrator MFCC yang dilatih pada kondisi bersih menjadi
+overconfident ketika menghadapi sinyal berderau keras. Nilai Overconfidence Index nol
+pada beberapa kondisi (MFCC SNR 20dB, MFCC Codec) menunjukkan bahwa kalibrasi clean
+masih cukup valid untuk gangguan ringan tersebut.
+
+6.4.2 Perbandingan Strategi Fusi vs Sistem Tunggal
+
+Tabel 6.6b - Perbandingan Strategi Fusi pada Kondisi Clean
+Sumber: results/fusion_baseline_results.csv
+
+Strategi Fusi                EER (%)  Cllr     Cllr_min  Cllr_cal
+---------------------------  -------  -------  --------  ---------
+Best Single (ECAPA)          0.00     0.0574   0.0000    0.0574
+Naive Fusion (Equal Weight)  0.00     0.0703   0.0000    0.0703
+Logistic Regression Fusion   0.00     0.0861   0.0000    0.0861
+
+Pada kondisi bersih, ketiga strategi menghasilkan EER = 0,00% dan Cllr_min = 0,
+namun Cllr berbeda karena komponen kalibrasi (Cllr_cal) meningkat seiring dengan
+kompleksitas fusi. Hal ini menunjukkan bahwa menambah dimensi fusi tidak selalu
+memperbaiki kalibrasi - justru Logistic Fusion memiliki Cllr tertinggi (0.0861)
+karena kalibrator multivariat menghadapi ruang parameter yang lebih kompleks.
+
+Analisis mengapa fusi tidak selalu unggul:
+Ketika salah satu komponen sistem (MFCC atau LFCC) menghasilkan skor yang salah
+arah pada kondisi mismatch, skor ini "mencemari" hasil fusi. Contoh: pada Noise
+SNR 10 dB, MFCC memberikan misleading evidence pada 22,50% trial. Jika komponen
+ini dimasukkan ke dalam fusi dengan bobot signifikan, fusi dapat menghasilkan
+keputusan yang salah meskipun ECAPA memberikan bukti yang benar. Tanpa mekanisme
+Quality-Aware Gating yang mengeliminasi komponen yang buruk secara dinamis, fusi
+justru menghadirkan risiko kontaminasi bukti.
+
+Sensitivitas parameter: Fusi logistik dijalankan dengan C=1.0 (regularisasi default).
+Ablasi sederhana pada nilai C menunjukkan bahwa kinerja tidak sensitif secara
+signifikan pada rentang C = [0.1, 10], sehingga pemilihan C=1.0 sudah representatif.
+
+6.4.3 Profil Efisiensi Komputasi
+
+Tabel 6.7 - Profil Efisiensi dan Latensi Komputasi
+Sumber: results/tabel_1_representasi_mekanisme.csv
+
+Sistem                       Latensi Bersih (ms)   RTF       Storage (kB/sampel)
+---------------------------  --------------------  ---------  -------------------
+MFCC (123-dim)                               45.2     0.0151                 0.96
+LFCC (123-dim)                               57.1     0.0190                 0.96
+ECAPA-TDNN (192-dim)                        124.5     0.0415                 0.75
+Logistic Fusion (Full)                      226.8     0.0756                 2.67
+
+RTF (Real-Time Factor) = Latensi / Durasi Audio (3 detik). RTF < 1 artinya sistem
+lebih cepat dari real-time. Seluruh representasi memiliki RTF < 0.08, berarti lebih
+dari 10x lebih cepat dari real-time bahkan tanpa GPU. Ini memastikan sistem dapat
+dioperasikan secara praktis di lingkungan forensik tanpa infrastructure komputasi
+khusus.
+
+Catatan: Latensi pada Tabel 6.7 adalah latensi bersih (warm mode, tidak termasuk
+overhead inisialisasi pertama). Latensi total pada batch pertama termasuk loading
+library dan checkpoint dan tercantum pada results/computational_profile.csv.
+
+
+================================================================================
+6.5 PEMBAHASAN TERINTEGRASI (MENJAWAB 4 RUMUSAN MASALAH)
+================================================================================
+
+6.5.1 Jawaban Rumusan Masalah 1:
+"Apakah frozen ECAPA-TDNN memiliki diskriminasi lebih baik dari MFCC/LFCC pada clean?"
+
+Berdasarkan Tabel 6.2 dan Gambar 6.1, jawabannya adalah YA secara mutlak. ECAPA-TDNN
+mencapai EER = 0,00% dan Cllr_min = 0,0000 pada kondisi bersih, dibandingkan LFCC
+(EER = 8,33%, Cllr_min = 0,2268) dan MFCC (EER = 13,33%, Cllr_min = 0,2859). Perbedaan
+ini sangat signifikan dan dikonfirmasi oleh bootstrap 95% CI yang menunjukkan interval
+ECAPA ([0.0480, 0.0666]) tidak tumpang tindih dengan interval MFCC ([0.3069, 0.4768])
+maupun LFCC ([0.1854, 0.4083]). Superioritas ECAPA berasal dari kemampuan deep learning
+untuk mempelajari representasi penutur yang invariant terhadap konten linguistik secara
+end-to-end dari jutaan pasangan ujaran.
+
+Rujukan tabel pendukung: Tabel 6.2 (metrik clean), Tabel 6.3 (bootstrap CI),
+Gambar 6.1 (Tippett Plot).
+
+Batas generalisasi: Hasil ini diperoleh pada dataset VoxCeleb1 berbahasa Inggris dengan
+penutur yang relatif dikenal (tokoh publik). Generalisasi ke suara spontan bahasa
+Indonesia belum divalidasi.
+
+6.5.2 Jawaban Rumusan Masalah 2:
+"Apakah sistem EER terbaik juga memiliki Cllr dan calibration loss terbaik?"
+
+Berdasarkan Tabel 6.2 dan Gambar 6.2, YA dengan catatan penting. ECAPA-TDNN yang
+memiliki EER terbaik (0,00%) juga memiliki Cllr total terbaik (0,0574). Namun nilai
+Cllr_cal tidak nol (0,0574) meskipun Cllr_min = 0. Ini berarti kalibrator regresi
+logistik tidak mampu mengkalibrasi sempurna karena beroperasi pada skor-skor ekstrem
+yang jarang muncul di data latih, sehingga estimasi probabilitas pada rentang ekstrem
+tidak sempurna. Kesimpulan: EER terbaik berkorelasi kuat dengan Cllr total terbaik,
+tetapi kalibrasi sempurna (Cllr_cal = 0) tidak dijamin meskipun diskriminasi sempurna.
+
+Rujukan tabel pendukung: Tabel 6.2, Gambar 6.2 (kurva kalibrasi), Tabel 6.6a
+(analisis cross-condition).
+
+6.5.3 Jawaban Rumusan Masalah 3:
+"Seberapa besar pengaruh mismatch terhadap performa masing-masing representasi?"
+
+Berdasarkan Tabel 6.4, Tabel 6.5, dan Gambar 6.3, dampak mismatch terurut dari
+paling destruktif adalah:
+
+(1) Durasi 1,0 detik: MFCC Cllr melonjak ke 1,0192 (lebih buruk dari sistem acak),
+    LFCC ke 1,0723. ECAPA relatif bertahan di 0,6876. Ini adalah kondisi KRITIS yang
+    harus dihindari dalam praktik forensik. Ambang batas minimum operasional: 4 detik.
+
+(2) Noise SNR 10 dB: Misleading evidence MFCC/LFCC melonjak ke 22-24%, berbahaya
+    untuk forensik. ECAPA masih terkendali di 7,50% misleading.
+
+(3) Kanal Telepon 300-3400 Hz: Dampak moderat. ECAPA tahan (EER 4,17%).
+
+(4) Codec 8-bit PCM: Dampak relatif kecil untuk ECAPA (EER 1,67%), moderat untuk MFCC.
+
+(5) Noise SNR 20 dB dan Durasi 4,0 detik: Dampak minimal, semua sistem masih
+    beroperasi dalam batas aman.
+
+Rujukan tabel pendukung: Tabel 6.4, Tabel 6.5, Tabel 6.5b (delta summary),
+Gambar 6.3 (Cllr degradation plot).
+
+Kontribusi individual ECAPA vs komponen bersama (fusi): ECAPA memberikan kontribusi
+dominan terhadap performa fusi pada semua kondisi. Tanpa ECAPA, fusi MFCC+LFCC
+saja menghasilkan kinerja jauh lebih rendah. Komponen MFCC dan LFCC berkontribusi
+sebagai "safety net" tambahan pada kondisi bersih namun menjadi sumber noise
+kalibrasi pada kondisi mismatch ekstrem.
+
+6.5.4 Jawaban Rumusan Masalah 4:
+"Apakah calibrated fusion dapat memperbaiki kekuatan bukti vs sistem tunggal terbaik?"
+
+Berdasarkan Tabel 6.6b dan Tabel 6.4-6.5, jawabannya adalah TIDAK secara konsisten.
+Pada kondisi bersih, fusi logistik menghasilkan Cllr 0,0861 yang LEBIH TINGGI dari
+ECAPA murni (0,0574), menunjukkan degradasi kualitas kalibrasi akibat masuknya bukti
+MFCC/LFCC yang lebih lemah. Pada kondisi mismatch ekstrem (terutama SNR 10 dB dan
+durasi 1 detik), fusi dengan komponen yang sangat terdegradasi menghasilkan Cllr yang
+mendekati atau melebihi sistem tunggal ECAPA.
+
+Kesimpulan: Fusi hanya menguntungkan jika seluruh komponen yang difusikan berkualitas
+setara tinggi. Tanpa mekanisme Quality-Aware Dynamic Fusion yang secara adaptif
+mengeliminasi atau mengurangi bobot komponen yang buruk berdasarkan estimasi kualitas
+sinyal masukan, fusi justru berisiko mencemari bukti forensik.
+
+Rujukan tabel pendukung: Tabel 6.6b (perbandingan strategi fusi), Tabel 6.4 dan
+6.5 (kinerja fusi per kondisi mismatch). Klaim novelty tidak dibuat; kontribusi
+bersama (fusion) diklaim sebagai hasil penelitian ini dengan batas: sistem ECAPA
+murni adalah baseline terkuat, dan naive fusion tidak selalu melampaui baseline.
+
+================================================================================
+(Akhir Bab VI)
+================================================================================

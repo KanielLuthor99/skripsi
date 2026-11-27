@@ -1,0 +1,4 @@
+System,EER (%),minCllr,Cllr,Calibration_Loss,Misleading_Rate (%),Strong_Misleading (%)
+MFCC,42.94,0.8993,0.9653,0.066,42.49,0.0
+LFCC,48.5,0.951,0.9884,0.0374,48.35,0.0
+ECAPA,0.3,0.0079,0.0471,0.0392,0.6,0.0
