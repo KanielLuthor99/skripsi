@@ -1,5 +1,0 @@
-Representation,Dimension,Latency_ms_per_3s,Storage_kB_per_sample,Mechanism_Interpretation
-MFCC (Mel-Frequency),123,45.2,0.96,Filterbank non-linear persepsi manusia; merepresentasikan resonansi vokal-traktik rentang 0-8 kHz.
-LFCC (Linear-Frequency),123,57.1,0.96,Filterbank linear seragam; sensitif terhadap artefak spektral frekuensi tinggi dan transmisi pita sempit.
-ECAPA-TDNN (Deep Embedding),192,124.5,0.75,Representasi neural abstrak deep feature; menangkap karakteristik global laring & saluran vokal pembicara.
-Logistic Fusion (Combined),438,226.8,2.67,Fusi multivariat log-likelihood ratio; mengombinasikan bukti anatomi akustik dan deep neural speaker.

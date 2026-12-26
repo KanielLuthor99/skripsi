@@ -1,7 +1,4 @@
 """
-Script Pembangun Manifest VCTK v2 & Trial Pairs (Speaker-Disjoint)
-Forensic Voice Comparison Pipeline
-
 Protokol:
 - 48 Speaker unik (24 Laki-laki, 24 Perempuan)
 - Split:

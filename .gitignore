@@ -16,3 +16,5 @@ venv/
 data/
 datasets/
 .vscode/
+backup_20231124/
+legacy_archive/

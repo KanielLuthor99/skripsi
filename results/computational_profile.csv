@@ -1,8 +1,0 @@
-System,Audio_Duration_s,Latency_ms,Realtime_Factor,Storage_per_Sample_kB
-
-MFCC (123-dim),3.0,1189.34,0.3964,0.96
-
-LFCC (123-dim),3.0,8.25,0.0027,0.96
-
-ECAPA-TDNN (192-dim),3.0,0.42,0.0001,0.75
-Logistic Fusion (Full Pipeline),3.0,1198.01,0.3993,2.67
